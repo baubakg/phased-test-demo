@@ -20,6 +20,12 @@
     <groupId>com.my.web.shop</groupId>
     <artifactId>phased-demo</artifactId>
     <version>1.0-SNAPSHOT</version>
+    <packaging>pom</packaging>
+    <name>Phased and Mutational Test Demos</name>
+    <modules>
+        <module>phased-tests</module>
+        <module>mutational-tests</module>
+    </modules>
     <licenses>
         <license>
             <name>MIT License</name>
@@ -36,9 +42,9 @@
     </developers>
 
     <properties>
-        <maven.compiler.source>8</maven.compiler.source>
-        <maven.compiler.target>8</maven.compiler.target>
-        <license.dir>${basedir}</license.dir>
+        <maven.compiler.release>11</maven.compiler.release>
+        <phased-testing.version>9.0.0</phased-testing.version>
+        <license.dir>${project.basedir}</license.dir>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
     </properties>
@@ -47,12 +53,27 @@
         <plugin>
             <groupId>org.apache.maven.plugins</groupId>
             <artifactId>maven-surefire-plugin</artifactId>
+            <version>3.5.4</version>
             <configuration>
+                <failIfNoTests>true</failIfNoTests>
                 <suiteXmlFiles>
                     <suiteXmlFile>src/test/resources/testng.xml</suiteXmlFile>
                 </suiteXmlFiles>
+                <systemPropertyVariables>
+                    <MUTATIONAL.TESTS.DETECT.ORDER>true</MUTATIONAL.TESTS.DETECT.ORDER>
+                </systemPropertyVariables>
             </configuration>
         </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>3.14.1</version>
+            </plugin>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>3.6.3</version>
+            </plugin>
             <plugin>
                 <groupId>com.mycila</groupId>
                 <artifactId>license-maven-plugin</artifactId>
@@ -62,10 +83,12 @@
                         <licenseSet>
                             <header>${license.dir}/license.txt</header>
                             <excludes>
-                                <exclude>**/README</exclude>
+                                <exclude>**/*.md</exclude>
                                 <exclude>sonar-project.properties</exclude>
-                                <exclude>phased_output/**</exclude>
-                                <exclude>ac_test_output/**</exclude>
+                                <exclude>**/phased_output/**</exclude>
+                                <exclude>**/ac_test_output/**</exclude>
+                                <exclude>**/products.properties</exclude>
+                                <exclude>.scout/**</exclude>
                             </excludes>
                         </licenseSet>
                     </licenseSets>
@@ -89,12 +112,31 @@
             </plugin>
         </plugins>
     </build>
+    <dependencyManagement>
         <dependencies>
             <dependency>
                 <groupId>com.adobe.campaign.tests.phased</groupId>
                 <artifactId>phased-testing-testng</artifactId>
-                <version>8.0.0</version>
+                <version>${phased-testing.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.adobe.campaign.tests.phased</groupId>
+                <artifactId>mutational-testing</artifactId>
+                <version>${phased-testing.version}</version>
             </dependency>
         </dependencies>
+    </dependencyManagement>
+
+    <profiles>
+        <profile>
+            <id>java-modules</id>
+            <activation>
+                <jdk>[9,)</jdk>
+            </activation>
+            <properties>
+                <argLine>--add-opens java.base/java.lang=ALL-UNNAMED</argLine>
+            </properties>
+        </profile>
+    </profiles>
 
 </project>
