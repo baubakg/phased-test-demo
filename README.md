@@ -1,87 +1,62 @@
-# Phased Test Demo
-This is a demo for the Phased Testing project [Phased Testing](https://github.com/adobe/phased-testing), which is a framework that allows users to properly test the effect of system changes. 
+# Phased and Mutational Test Demos
 
-The project is a very simple program that includes a system update.
+Two runnable shopping-basket demos for [phased-testing 9.0.0](https://github.com/adobe/phased-testing/tree/phased-testing-parent-9.0.0).
+Both browse a product, add it to a basket, and check that the checkout price matches
+the browsed price, including when a system change interrupts the scenario.
+This is a teaching example, not a real web shop.
+The mutational module preserves the four-step `ShoppingCartDemo` from
+`move-mutational`, including login and its three dependency-valid permutations.
 
-Word of note: _This is a simple demo example, and is not a real web shop. The examples here are just there to show how Phased Testing with ork._
+| Module | Authoring model | Framework artifact |
+| ------ | --------------- | ------------------ |
+| [phased-tests](phased-tests/README.md) | Legacy `@PhasedTest` and TestNG step methods | `phased-testing-testng:9.0.0` |
+| [mutational-tests](mutational-tests/README.md) | `extends Mutational` and plain step methods | `mutational-testing:9.0.0` |
 
-## Basic scenario
-We assume that we have a simple web shop. The user will find a product, put it in their basket, and then checkout. Finally we make sure that the paid price is the same as what we browsed for.
+Each module contains its own small demo application, TestNG suite, provisioning
+scripts, and instructions. Neither demo depends on the other. The parent POM
+shares dependency versions and build configuration.
 
-The test scenario is declared in the class `com.my.web.shop.TestShoppingBasket`.
+## Requirements and quick start
 
-## Demo Executions
-In this chapter we will describe the use cases:
+Use JDK 11 or newer, Maven, and Bash. From the repository root:
 
-### 1. Normal Execution
-In this scenario we will assume that this scenario is for the day to day normal executions.
-
-Run the following command.
-
-`mvn clean test`
-
-#### Under the hub
-For the demo, we wanted to show a simple process, so we do not perform the provisioning. This is solved because we have added the notion of @BeforePhase.
-```
-@BeforeSuite
-@BeforePhase(appliesToPhases = { Phases.NON_PHASED})
-public void resetDB() {
-...
+```bash
+mvn clean test
 ```
 
-In this case the resetDB method is executed only when we are not in a Phase.
+This runs both demos in standard mode; provisioning is automatic.
+To run just one, use `mvn -pl phased-tests clean test` or
+`mvn -pl mutational-tests clean test`.
 
+For the complete demonstrations, including checks that deliberately broken
+upgrades and cache loss are detected, run:
 
-### 2. Normal System Change
-In this scenario we simulate a real system update, where it goes well.
-
-| Nr. | Action | Command |
-|-----| ------ | ------- |
-| 1   | Provision system | `bash provisionSystem.sh` |
-| 2   | Run tests in PRODUCER mode | `mvn clean test -DPHASED.TESTS.PHASE=PRODUCER` |
-| 3   | Make system change (non-breaking) | `bash updateSystem_normal.sh` | 
-|  4  | Run tests in CONSUMER mode | `mvn clean test -DPHASED.TESTS.PHASE=CONSUMER` |
-
-Expected outcome : Success
-
-#### Under the hub
-For the demo, we need to load the system before the test. This is solved because we have added the notion of @BeforePhase.
-
-```
-@BeforeTest
-@BeforePhase
-public void loadDB() {
-...
+```bash
+bash verifyDemos.sh
 ```
 
-In this case the resetDB method is executed only when we are not in a Phase.
+The script succeeds only when the happy paths and cache recovery succeed and the
+negative cases fail with the expected assertions. It also checks the exact three
+mutational permutations, their step orders, and their configured product prices.
+See each module's README for the individual commands and explanations.
 
+To run the permutation example directly:
 
-### 3. System Change Negative Case
-In this scenario we simulate a real system update, where the system change causes one of the phase groups to fail.
-
-The update of the system introduces an unexpected price change. This will case on of the phase groups to fail (shuffle group 2_1).
-
-| Nr. | Action | Command |
-| -----| ------ | ------- |
-|  1   | Provision system | `bash provisionSystem.sh` |
-|  2   | Run tests in PRODUCER mode | `mvn clean test -DPHASED.TESTS.PHASE=PRODUCER` |
-|  3   | Make system change (breaking) | `bash updateSystem_changePrice.sh` |
-|  4   | Run tests in CONSUMER mode | `mvn clean test -DPHASED.TESTS.PHASE=CONSUMER` |
-
-Expected outcome : Fail. We should get an error :
-```
-java.lang.AssertionError: We should have the same price as before expected [52] but found [56] [Failed at step : phased-shuffledGroup_2_1_step3_payForProduct - CONSUMER]
+```bash
+mvn -pl mutational-tests clean test -DMUTATIONAL.EXECUTION.MODE=PERMUTATIONAL
 ```
 
-## Non-Interruptive Events
-We now have incorporated non-interruptive tests in the phased testing framework. This means that based on the execution mode, an event will be executed in parallel to a specific test.
+## Execution and state
 
-In our demo, we have introduced a Gremlin who simply deletes the data.
+Both demos use `MUTATIONAL.EXECUTION.MODE` instead of the deprecated
+`PHASED.TESTS.PHASE`, and `MUTATIONAL.EVENTS.*` for non-interruptive events.
+Quote arguments containing parentheses in your shell.
 
-| Nr. | Action                             | Command                                                                                                      |
-|-----|------------------------------------|--------------------------------------------------------------------------------------------------------------|
-| 1   | Provision system                   | `bash provisionSystem.sh`                                                                                    |
-| 2   | Run tests in ASYNCHROUNOUS mode    | `mvn clean test -DPHASED.TESTS.PHASE=ASYNCHRONOUS -DPHASED.EVENTS.NONINTERRUPTIVE=com.my.web.shop.Gremlins`  |
-| 3   | uncomment fix code                 | `Uncomment the lines 65-69  in com.my.web.shop.ShoppingBasket.fetchPrice(String)`                            |
-| 4   | Re-Run tests in ASYNCHROUNOUS mode | `mvn clean test -DPHASED.TESTS.PHASE=ASYNCHRONOUS -DPHASED.EVENTS.NONINTERRUPTIVE=com.my.web.shop.Gremlins`  |
+Run manual multi-stage demos **from the chosen module directory**. Each module
+keeps its own `products.properties` and `phased_output/` data. Maven `clean` removes
+`target/` but preserves the producer's state so the consumer can resume it.
+Do not delete `phased_output/`, switch modules, or run standard or permutational
+mode between a producer and its consumer.
+
+On Java 9+, the build opens `java.lang` to the framework so expected assertion
+failures can be reported correctly on modular JDKs, including Java 21.
